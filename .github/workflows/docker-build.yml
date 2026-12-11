@@ -31,6 +31,7 @@ jobs:
     - name: Build and push to Dockerhub
       uses: docker/build-push-action@v6
       with:
+        target: prod
         platforms: linux/amd64,linux/arm64
         push: true
         tags: ${{ steps.docker_meta.outputs.tags }}
