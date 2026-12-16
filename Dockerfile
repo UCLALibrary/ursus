@@ -37,7 +37,7 @@ RUN --mount=type=cache,target=/usr/local/bundle/cache \
 
 # Add ursus
 COPY --chown=ursus / /ursus
-CMD ["sh", "./start-ursus.sh"]
+CMD ["bundle", "exec", "rails", "s", "-b", "0.0.0.0"]
 
 EXPOSE 3000
 
