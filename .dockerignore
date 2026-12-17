@@ -1,2 +1,4 @@
-node_modules
-public/uv
+.git
+**/node_modules
+fixtures
+log

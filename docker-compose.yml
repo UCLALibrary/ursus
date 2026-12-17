@@ -1,6 +1,9 @@
 services:
   web:
-    build: .
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+      target: dev
     hostname: ursus
     depends_on:
       db:
@@ -18,10 +21,10 @@ services:
     tty: true
     ports:
       - '127.0.0.1:3003:3000'
+    tmpfs:
+      - /ursus/tmp:uid=${URSUS_UID:-1000}
     volumes:
       - .:/ursus
-      - ursus_public_uv:/ursus/public/uv
-      - ursus_tmp:/ursus/tmp
     working_dir: /ursus
 
   db:
@@ -63,19 +66,43 @@ services:
       start_period: 2s
   
   dbsetup:
-    build: .
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+      target: dev
     depends_on:
       db:
         condition: service_healthy
     env_file:
       - ./default.env
       - ./docker.env
+    tmpfs:
+      - /ursus/tmp:uid=${URSUS_UID:-1000}
     volumes:
       - .:/ursus
-      - ursus_public_uv:/ursus/public/uv
-      - ursus_tmp:/ursus/tmp
     working_dir: /ursus
     command: ["/bin/sh", "-c", "bundle exec rails db:setup"]
+
+  dbsetup_prod:
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+      target: prod
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ./default.env
+      - ./docker.env
+    environment:
+      - DATABASE_NAME=ursus_production
+      - SECRET_KEY_BASE=5c939485ec81452a01722eb3f0786d27e2e6e75be798149781879e603fb08704dc2820b37a63f8b5de34bd49462acb429c1e3cfe29fcc2bd99a9f88d87284a95
+    tmpfs:
+      - /ursus/tmp:uid=${URSUS_UID:-1000}
+    volumes:
+      - .:/ursus
+    working_dir: /ursus
+    command: ["/bin/sh", "-c", "bundle exec rails db:create db:migrate db:seed"]
 
   solrload:
     depends_on:
@@ -89,7 +116,10 @@ services:
     command: ["/bin/sh", "-c", "uvx feed_ursus@latest --solr_url http://solr:8983/solr/ursus loaddump *.jsonl"]
 
   rspec:
-    build: .
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+      target: dev
     depends_on:
       db:
         condition: service_healthy
@@ -100,17 +130,40 @@ services:
     env_file:
       - ./default.env
       - ./docker.env
+    tmpfs:
+      - /ursus/tmp:uid=${URSUS_UID:-1000}
     volumes:
       - .:/ursus
-      - ursus_public_uv:/ursus/public/uv
-      - ursus_tmp:/ursus/tmp
     working_dir: /ursus
     command: ["/bin/sh", "-c", "bundle exec rspec spec"]
 
+  production:
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+      target: prod
+    depends_on:
+      db:
+        condition: service_healthy
+      solr:
+        condition: service_healthy
+      dbsetup_prod:
+        condition: service_completed_successfully
+      solrload:
+        condition: service_completed_successfully
+    env_file:
+      - ./default.env
+      - ./docker.env
+    environment:
+      - DATABASE_NAME=ursus_production
+      - SECRET_KEY_BASE=5c939485ec81452a01722eb3f0786d27e2e6e75be798149781879e603fb08704dc2820b37a63f8b5de34bd49462acb429c1e3cfe29fcc2bd99a9f88d87284a95
+      # - OPENPROJECT_HTTPS=false
+    ports:
+      - '127.0.0.1:3333:3000'
+    tmpfs:
+      - /ursus/tmp:uid=${URSUS_UID:-1000}
+
+
 volumes:
   mysql_data:
-  ursus_bundle_dir:
-  ursus_node_modules:
-  ursus_public_uv:
-  ursus_tmp:
   uv-cache:
